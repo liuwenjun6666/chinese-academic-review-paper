@@ -2,7 +2,15 @@
 
 一个面向中文综述论文的 Codex / DeepSeek Harness Skill，用于起草、修订和自动校验约 3500 字的学术综述。
 
-当前版本为 **v1.1.0**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
+当前版本为 **v1.1.1**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
+
+## 版本与下载
+
+| 版本 | 状态 | 发布日期 | 下载 | 主要变化 |
+| --- | --- | --- | --- | --- |
+| **v1.1.1** | **最新稳定版** | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.1.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.1) | 新增版本状态、发布日期、ZIP 下载和主要变化汇总表 |
+| v1.1.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.0) | 强化摘要逻辑、正文证据和空泛表达检查规则 |
+| v1.0.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.0.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.0.0) | 首次公开发布中文综述论文写作与校验 Skill |
 
 ## Skill 功能
 

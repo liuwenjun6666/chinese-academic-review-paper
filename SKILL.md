@@ -2,7 +2,7 @@
 name: chinese-academic-review-paper
 description: Draft, revise, and validate Chinese academic review papers with bilingual abstracts, five bilingual keywords, verified references, and sequential numeric citations. Use when a user asks for a Chinese literature review, a scored course review paper, or rule-based revision of such a paper; do not use it for primary research reports or citation-free popular articles.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   short-description: "起草并校验双摘要、五个双语关键词和顺序引用的中文综述论文"
   language: "zh-CN"
 ---
