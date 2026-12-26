@@ -1,0 +1,150 @@
+# Chinese Academic Review Paper Skill
+
+一个面向中文综述论文的 Codex / DeepSeek Harness Skill，用于起草、修订和自动校验约 3500 字的学术综述。
+
+当前版本为 **v1.0.0**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
+
+## Skill 功能
+
+- 生成 10 至 20 个字的陈述式标题，避免冒号和破折号式副标题。
+- 生成陈述式章节标题，减少正文中“标签加解释”的冒号句和破折号句。
+- 同时生成中文摘要、英文摘要、中文关键词和英文关键词。
+- 默认校验中英文关键词各 5 个，并保留“关键词：”和“Keywords:”标签。
+- 按课程评分标准控制格式结构、文献质量、文献数量和综述内容四类质量。
+- 要求正式出版文献，默认总量至少 8 篇、外文文献至少 3 篇，并优先 EI、SCI、一级核心或领域权威期刊。
+- 按正文首次出现顺序编排参考文献，检查跳号、漏引和文后未引用条目。
+- 检查结论是否包含作者自己的比较判断，避免只复述文献。
+- 附带只依赖 Python 标准库的 Markdown 校验脚本。
+
+## 目录说明
+
+```text
+.
+├── SKILL.md
+├── VERSION
+├── CHANGELOG.md
+├── README.md
+├── agents/
+│   └── openai.yaml
+├── references/
+│   └── scoring-rubric.md
+└── scripts/
+    └── validate_review.py
+```
+
+`SKILL.md` 是 Skill 的工作指令。`references/scoring-rubric.md` 保存评分权重、文献门槛、核验方法和观点质量要求。`scripts/validate_review.py` 负责确定性结构校验。
+
+## 安装到 Codex
+
+Codex 默认从 `$CODEX_HOME/skills` 读取用户级 Skill，未设置 `CODEX_HOME` 时通常为 `~/.codex/skills`。
+
+### macOS 或 Linux
+
+```bash
+codex_home="${CODEX_HOME:-$HOME/.codex}"
+mkdir -p "$codex_home/skills"
+git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git \
+  "$codex_home/skills/chinese-academic-review-paper"
+```
+
+### Windows PowerShell
+
+```powershell
+$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
+$skillTarget = Join-Path $codexHome "skills\chinese-academic-review-paper"
+New-Item -ItemType Directory -Force (Split-Path $skillTarget) | Out-Null
+git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git $skillTarget
+```
+
+安装后开启新的 Codex 会话，或刷新当前会话的 Skill 列表。显式调用方式如下。
+
+```text
+使用 $chinese-academic-review-paper 撰写一篇约3500字的中文综述论文。
+```
+
+## 安装到 DeepSeek Harness
+
+DeepSeek Harness 的命令行工具为 `dsh`。用户级 Skill 目录为 `$DSH_HOME/skills`，未设置 `DSH_HOME` 时默认是 `~/.dsh/skills`。项目级目录是当前项目下的 `.dsh/skills`。
+
+### 安装到用户级目录
+
+macOS 或 Linux 可执行以下命令。
+
+```bash
+dsh_home="${DSH_HOME:-$HOME/.dsh}"
+mkdir -p "$dsh_home/skills"
+git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git \
+  "$dsh_home/skills/chinese-academic-review-paper"
+```
+
+Windows PowerShell 可执行以下命令。
+
+```powershell
+$dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $HOME ".dsh" }
+$skillTarget = Join-Path $dshHome "skills\chinese-academic-review-paper"
+New-Item -ItemType Directory -Force (Split-Path $skillTarget) | Out-Null
+git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git $skillTarget
+```
+
+### 安装到单个项目
+
+在目标项目根目录运行以下命令。
+
+```bash
+mkdir -p .dsh/skills
+git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git \
+  .dsh/skills/chinese-academic-review-paper
+```
+
+安装后启动新的 `dsh` 会话或重启 DeepSeek Harness。可在会话中明确要求它使用 `chinese-academic-review-paper`。
+
+## 使用方法
+
+可直接提出完整论文任务。
+
+```text
+使用 $chinese-academic-review-paper，围绕某个现代农业或工程技术主题，写一篇约3500字综述论文，并生成 Word 文档。
+```
+
+也可要求 Skill 只修订已有稿件。
+
+```text
+使用 $chinese-academic-review-paper 修改这篇综述。标题改为10至20字的陈述式短语，补齐英文摘要，中英文关键词各5个，并检查引用首次出现顺序。
+```
+
+## 自动校验
+
+校验脚本需要 Python 3.9 或更高版本，不依赖第三方包。将论文保存为 Markdown 后运行以下命令。
+
+```bash
+python scripts/validate_review.py path/to/review.md
+```
+
+脚本默认检查标题 10 至 20 字、中英文摘要、中英文关键词各 5 个、标题和正文标点限制、参考文献编号完整性，以及正文首次引用是否始终按 1、2、3 连续排列。
+
+若用户明确要求不同数量，可通过参数调整本次校验目标。
+
+```bash
+python scripts/validate_review.py path/to/review.md \
+  --title-min 12 \
+  --title-max 18 \
+  --keywords 4
+```
+
+校验通过时会输出 `PASS`。修改论文后应重新运行。结构校验不能替代文献元数据和收录等级的来源核验。
+
+## 更新
+
+仓库主分支保存当前版本，每个发布版本使用 `v主版本.次版本.修订版本` 标签。
+
+```bash
+git -C path/to/chinese-academic-review-paper pull --ff-only
+```
+
+版本号采用语义化版本规则。
+
+- 修订版本用于文字修正、错别字修复和兼容性小改动。
+- 次版本用于新增写作规则、校验能力或兼容的参数。
+- 主版本用于规则发生不兼容变化或指定兼容基线升级。
+
+更新后请记录在 `CHANGELOG.md` 中，并同步修改 `VERSION`、`SKILL.md` 的 `metadata.version` 和 GitHub 发布标签。

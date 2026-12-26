@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Validate structural rules for a Chinese academic review paper in Markdown."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+from typing import Iterable, List, Sequence, Tuple
+
+
+ALLOWED_TITLE_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9]")
+HEADING_RE = re.compile(r"^(#{2,6})\s+(.+?)\s*$")
+CITATION_RE = re.compile(r"\[(\d+(?:\s*[-,]\s*\d+)*)\]")
+REFERENCE_RE = re.compile(r"^\[(\d+)\]\s+\S")
+
+
+def content_length(text: str) -> int:
+    return len(ALLOWED_TITLE_RE.findall(text))
+
+
+def remove_frontmatter(lines: Sequence[str]) -> List[Tuple[int, str]]:
+    result = list(enumerate(lines, 1))
+    if result and result[0][1].strip() == "---":
+        for index, (line_no, line) in enumerate(result[1:], 1):
+            if line.strip() == "---":
+                return result[index + 1 :]
+    return result
+
+
+def find_heading(lines: Sequence[str], heading: str) -> int:
+    target = f"## {heading}".strip().lower()
+    for index, line in enumerate(lines):
+        if line.strip().lower() == target:
+            return index
+    return -1
+
+
+def split_references(lines: Sequence[str]) -> Tuple[Sequence[str], Sequence[str]]:
+    for index, line in enumerate(lines):
+        if line.strip() == "## 参考文献":
+            return lines[:index], lines[index + 1 :]
+    return lines, []
+
+
+def expand_citation(token: str) -> Iterable[int]:
+    for part in token.split(","):
+        part = part.strip()
+        if "-" in part:
+            left, right = [int(value.strip()) for value in part.split("-", 1)]
+            if left <= right:
+                yield from range(left, right + 1)
+            else:
+                yield from range(right, left + 1)
+        else:
+            yield int(part)
+
+
+def abstract_text(lines: Sequence[str], heading: str) -> str:
+    start = find_heading(lines, heading)
+    if start < 0:
+        return ""
+    collected: List[str] = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        stripped = line.strip()
+        if stripped and not stripped.startswith("**"):
+            collected.append(stripped)
+    return " ".join(collected)
+
+
+def keyword_parts(lines: Sequence[str], label: str) -> Tuple[bool, int]:
+    prefix = f"**{label}**"
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith(prefix):
+            rest = stripped[len(prefix) :].strip()
+            separator = "；" if label.startswith("关键") else ";"
+            items = [item.strip() for item in rest.split(separator) if item.strip()]
+            return True, len(items)
+    return False, 0
+
+
+def first_new_citation_order(text: str) -> List[int]:
+    seen = set()
+    order: List[int] = []
+    for match in CITATION_RE.finditer(text):
+        for number in expand_citation(match.group(1)):
+            if number not in seen:
+                seen.add(number)
+                order.append(number)
+    return order
+
+
+def validate(path: Path, title_min: int, title_max: int, keywords: int) -> List[str]:
+    errors: List[str] = []
+    raw_lines = path.read_text(encoding="utf-8").splitlines()
+    indexed = remove_frontmatter(raw_lines)
+    lines = [line for _, line in indexed]
+    line_numbers = [number for number, _ in indexed]
+    body, reference_lines = split_references(lines)
+
+    title_entries = [
+        (line_numbers[index], line[2:].strip())
+        for index, line in enumerate(lines)
+        if line.startswith("# ")
+    ]
+    if len(title_entries) != 1:
+        errors.append("标题检查失败。论文必须且只能有一个一级 Markdown 标题。")
+    else:
+        _, title = title_entries[0]
+        length = content_length(title)
+        if not title_min <= length <= title_max:
+            errors.append(
+                f"标题字数不符合要求。当前按汉字、字母和数字计为 {length}，"
+                f"要求为 {title_min} 至 {title_max}。"
+            )
+        if re.search(r"[:：—–-]", title):
+            errors.append("标题中不能使用冒号、破折号或连接号式副标题。")
+
+    prohibited = re.compile(r"[:：—–]|--")
+    reference_set = {line.strip() for line in reference_lines}
+    for line_no, line in zip(line_numbers, lines):
+        if line.startswith("# ") or re.match(
+            r"^\*\*(?:关键词：|Keywords:)\*\*", line
+        ):
+            continue
+        if line in reference_set:
+            continue
+        heading = HEADING_RE.match(line)
+        if heading and prohibited.search(heading.group(2)):
+            errors.append(f"第 {line_no} 行标题使用了冒号或破折号。")
+        elif not heading and prohibited.search(line):
+            errors.append(f"第 {line_no} 行正文使用了冒号或破折号式表达。")
+
+    if not abstract_text(body, "摘要"):
+        errors.append("缺少非空中文摘要，或摘要标题不是“## 摘要”。")
+    if not abstract_text(body, "Abstract"):
+        errors.append("缺少非空英文摘要，或摘要标题不是“## Abstract”。")
+
+    for label, language in (("关键词：", "中文"), ("Keywords:", "英文")):
+        found, count = keyword_parts(body, label)
+        if not found:
+            expected = "**关键词：**" if language == "中文" else "**Keywords:**"
+            errors.append(f"缺少{language}关键词标签。应使用 {expected} 并使标签后带冒号。")
+        elif count != keywords:
+            errors.append(
+                f"{language}关键词数量为 {count}，要求为 {keywords} 个。"
+            )
+
+    reference_numbers: List[int] = []
+    for line in reference_lines:
+        match = REFERENCE_RE.match(line.strip())
+        if match:
+            reference_numbers.append(int(match.group(1)))
+    expected_references = list(range(1, len(reference_numbers) + 1))
+    if reference_numbers != expected_references:
+        errors.append(
+            "文后参考文献编号必须从 1 开始连续排列。当前为 "
+            + (", ".join(map(str, reference_numbers)) or "空")
+            + "。"
+        )
+
+    body_text = "\n".join(body)
+    citation_order = first_new_citation_order(body_text)
+    expected_citations = list(range(1, len(citation_order) + 1))
+    if citation_order != expected_citations:
+        errors.append(
+            "正文首次引用顺序不符合 1、2、3 的连续顺序。当前顺序为 "
+            + (", ".join(map(str, citation_order)) or "空")
+            + "。"
+        )
+    if citation_order and reference_numbers:
+        missing_entries = sorted(set(citation_order) - set(reference_numbers))
+        uncited = sorted(set(reference_numbers) - set(citation_order))
+        if missing_entries:
+            errors.append(
+                "正文引用了文后不存在的文献编号 "
+                + ", ".join(map(str, missing_entries))
+                + "。"
+            )
+        if uncited:
+            errors.append(
+                "以下文后文献未在正文引用 "
+                + ", ".join(map(str, uncited))
+                + "。"
+            )
+    elif reference_numbers and not citation_order:
+        errors.append("存在参考文献表，但正文未发现数字引用。")
+
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="校验中文综述论文的标题、双语摘要、关键词和引用顺序。"
+    )
+    parser.add_argument("paper", type=Path, help="Markdown 论文文件路径")
+    parser.add_argument("--title-min", type=int, default=10)
+    parser.add_argument("--title-max", type=int, default=20)
+    parser.add_argument("--keywords", type=int, default=5)
+    args = parser.parse_args()
+
+    if not args.paper.is_file():
+        print(f"FAIL: 找不到论文文件 {args.paper}")
+        return 1
+    errors = validate(args.paper, args.title_min, args.title_max, args.keywords)
+    if errors:
+        print(f"FAIL: {args.paper}")
+        for error in errors:
+            print(f"- {error}")
+        return 1
+    print(f"PASS: {args.paper}")
+    print(
+        f"已通过标题 {args.title_min}-{args.title_max} 字、双语摘要、"
+        f"{args.keywords} 个双语关键词、标点限制和顺序引用校验。"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
