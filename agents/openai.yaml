@@ -1,4 +1,4 @@
 interface:
   display_name: "中文综述论文写作与校验"
-  short_description: "起草逻辑具体、双摘要、五关键词和顺序引用的中文综述论文"
+  short_description: "起草并校验近五年文献、双摘要、五关键词和顺序引用的中文综述论文"
   default_prompt: "Use $chinese-academic-review-paper to draft or revise a Chinese academic review paper and validate its required structure."

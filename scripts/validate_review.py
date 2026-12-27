@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Iterable, List, Sequence, Tuple
 
@@ -14,6 +15,7 @@ ALLOWED_TITLE_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9]")
 HEADING_RE = re.compile(r"^(#{2,6})\s+(.+?)\s*$")
 CITATION_RE = re.compile(r"\[(\d+(?:\s*[-,]\s*\d+)*)\]")
 REFERENCE_RE = re.compile(r"^\[(\d+)\]\s+\S")
+BIBLIOGRAPHIC_YEAR_RE = re.compile(r",\s*((?:19|20)\d{2})\s*,")
 
 
 def content_length(text: str) -> int:
@@ -94,7 +96,14 @@ def first_new_citation_order(text: str) -> List[int]:
     return order
 
 
-def validate(path: Path, title_min: int, title_max: int, keywords: int) -> List[str]:
+def validate(
+    path: Path,
+    title_min: int,
+    title_max: int,
+    keywords: int,
+    recent_years: int,
+    current_year: int,
+) -> List[str]:
     errors: List[str] = []
     raw_lines = path.read_text(encoding="utf-8").splitlines()
     indexed = remove_frontmatter(raw_lines)
@@ -163,6 +172,30 @@ def validate(path: Path, title_min: int, title_max: int, keywords: int) -> List[
             + "。"
         )
 
+    if recent_years > 0 and reference_numbers:
+        earliest_year = current_year - recent_years + 1
+        for reference_number in reference_numbers:
+            entry = next(
+                (
+                    line.strip()
+                    for line in reference_lines
+                    if (match := REFERENCE_RE.match(line.strip()))
+                    and int(match.group(1)) == reference_number
+                ),
+                "",
+            )
+            year_match = BIBLIOGRAPHIC_YEAR_RE.search(entry)
+            if not year_match:
+                errors.append(
+                    f"参考文献[{reference_number}]未找到可识别的出版年份，"
+                    "无法完成时间范围校验。"
+                )
+            elif int(year_match.group(1)) < earliest_year:
+                errors.append(
+                    f"参考文献[{reference_number}]出版于{year_match.group(1)}年，"
+                    f"早于近{recent_years}年窗口的起始年份{earliest_year}年。"
+                )
+
     body_text = "\n".join(body)
     citation_order = first_new_citation_order(body_text)
     expected_citations = list(range(1, len(citation_order) + 1))
@@ -201,21 +234,46 @@ def main() -> int:
     parser.add_argument("--title-min", type=int, default=10)
     parser.add_argument("--title-max", type=int, default=20)
     parser.add_argument("--keywords", type=int, default=5)
+    parser.add_argument(
+        "--recent-years",
+        type=int,
+        default=5,
+        help="参考文献须位于最近多少个日历年中；设为0可关闭检查。",
+    )
+    parser.add_argument(
+        "--current-year",
+        type=int,
+        default=date.today().year,
+        help="近N年检查采用当前年份，默认取系统年份。",
+    )
     args = parser.parse_args()
 
     if not args.paper.is_file():
         print(f"FAIL: 找不到论文文件 {args.paper}")
         return 1
-    errors = validate(args.paper, args.title_min, args.title_max, args.keywords)
+    errors = validate(
+        args.paper,
+        args.title_min,
+        args.title_max,
+        args.keywords,
+        args.recent_years,
+        args.current_year,
+    )
     if errors:
         print(f"FAIL: {args.paper}")
         for error in errors:
             print(f"- {error}")
         return 1
     print(f"PASS: {args.paper}")
+    year_summary = (
+        f"近{args.recent_years}年参考文献"
+        if args.recent_years > 0
+        else "参考文献年份检查已关闭"
+    )
     print(
         f"已通过标题 {args.title_min}-{args.title_max} 字、双语摘要、"
-        f"{args.keywords} 个双语关键词、标点限制和顺序引用校验。"
+        f"{args.keywords} 个双语关键词、{year_summary}、"
+        "标点限制和顺序引用校验。"
     )
     return 0
 

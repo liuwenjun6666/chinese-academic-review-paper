@@ -2,13 +2,14 @@
 
 一个面向中文综述论文的 Codex / DeepSeek Harness Skill，用于起草、修订和自动校验约 3500 字的学术综述。
 
-当前版本为 **v1.1.1**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
+当前版本为 **v1.2.0**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
 
 ## 版本与下载
 
 | 版本 | 状态 | 发布日期 | 下载 | 主要变化 |
 | --- | --- | --- | --- | --- |
-| **v1.1.1** | **最新稳定版** | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.1.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.1) | 新增版本状态、发布日期、ZIP 下载和主要变化汇总表 |
+| **v1.2.0** | **最新稳定版** | 2026-12-27 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.2.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.2.0) | 增加近五年文献硬性检查，支持在用户原 Word 文件上保留格式并做最小范围修改 |
+| v1.1.1 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.1.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.1) | 新增版本状态、发布日期、ZIP 下载和主要变化汇总表 |
 | v1.1.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.0) | 强化摘要逻辑、正文证据和空泛表达检查规则 |
 | v1.0.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.0.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.0.0) | 首次公开发布中文综述论文写作与校验 Skill |
 
@@ -22,8 +23,10 @@
 - 默认校验中英文关键词各 5 个，并保留“关键词：”和“Keywords:”标签。
 - 按课程评分标准控制格式结构、文献质量、文献数量和综述内容四类质量。
 - 要求正式出版文献，默认总量至少 8 篇、外文文献至少 3 篇，并优先 EI、SCI、一级核心或领域权威期刊。
+- 默认要求全部参考文献位于当前年份及之前四个日历年内，自动报告超出近五年范围的条目。
 - 按正文首次出现顺序编排参考文献，检查跳号、漏引和文后未引用条目。
 - 检查结论是否包含作者自己的比较判断，避免只复述文献。
+- 修改用户提供的 Word 文档时保留其摘要、关键词、图片、目录、段落样式和非目标内容，只改任务相关部分。
 - 附带只依赖 Python 标准库的 Markdown 校验脚本。
 
 ## 目录说明
@@ -130,7 +133,7 @@ git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git \
 python scripts/validate_review.py path/to/review.md
 ```
 
-脚本默认检查标题 10 至 20 字、中英文摘要、中英文关键词各 5 个、标题和正文标点限制、参考文献编号完整性，以及正文首次引用是否始终按 1、2、3 连续排列。
+脚本默认检查标题 10 至 20 字、中英文摘要、中英文关键词各 5 个、标题和正文标点限制、参考文献编号完整性、参考文献是否位于近五个日历年内，以及正文首次引用是否始终按 1、2、3 连续排列。
 
 若用户明确要求不同数量，可通过参数调整本次校验目标。
 
@@ -138,7 +141,9 @@ python scripts/validate_review.py path/to/review.md
 python scripts/validate_review.py path/to/review.md \
   --title-min 12 \
   --title-max 18 \
-  --keywords 4
+  --keywords 4 \
+  --recent-years 5 \
+  --current-year 2026
 ```
 
 校验通过时会输出 `PASS`。修改论文后应重新运行。结构校验不能替代文献元数据和收录等级的来源核验。
