@@ -2,13 +2,14 @@
 
 一个面向中文综述论文的 Codex / DeepSeek Harness Skill，用于起草、修订和自动校验约 3500 字的学术综述。
 
-当前版本为 **v1.2.0**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
+当前版本为 **v1.3.0**。版本遵循语义化版本规则，记录见 [CHANGELOG.md](CHANGELOG.md)，机器可读版本号见 [VERSION](VERSION)。
 
 ## 版本与下载
 
 | 版本 | 状态 | 发布日期 | 下载 | 主要变化 |
 | --- | --- | --- | --- | --- |
-| **v1.2.0** | **最新稳定版** | 2026-12-27 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.2.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.2.0) | 增加近五年文献硬性检查，支持在用户原 Word 文件上保留格式并做最小范围修改 |
+| **v1.3.0** | **最新稳定版** | 2026-12-27 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.3.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.3.0) | 规范正文主题式标题，将结论与展望或建议合并为结尾收束节 |
+| v1.2.0 | 历史版本 | 2026-12-27 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.2.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.2.0) | 增加近五年文献硬性检查，支持在用户原 Word 文件上保留格式并做最小范围修改 |
 | v1.1.1 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.1.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.1) | 新增版本状态、发布日期、ZIP 下载和主要变化汇总表 |
 | v1.1.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.1.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.1.0) | 强化摘要逻辑、正文证据和空泛表达检查规则 |
 | v1.0.0 | 历史版本 | 2026-12-26 | [下载 ZIP](https://github.com/liuwenjun6666/chinese-academic-review-paper/archive/refs/tags/v1.0.0.zip) · [Release](https://github.com/liuwenjun6666/chinese-academic-review-paper/releases/tag/v1.0.0) | 首次公开发布中文综述论文写作与校验 Skill |
@@ -16,7 +17,9 @@
 ## Skill 功能
 
 - 生成 10 至 20 个字的陈述式标题，避免冒号和破折号式副标题。
-- 生成陈述式章节标题，减少正文中“标签加解释”的冒号句和破折号句。
+- 正文使用简洁的主题式章节标题，直接标明对象、技术路线或验证环节。
+- 不把“研究进展、挑战与展望”等总题语言机械复制到每节，不用评价性谓语或口号命名章节。
+- 将结论、应用瓶颈、建议和未来方向按内容合并为“结论与建议”或“结论与展望”等结尾收束节。
 - 同时生成中文摘要、英文摘要、中文关键词和英文关键词。
 - 按背景、本文工作、比较对象、主要发现、限制与建议组织摘要，减少名词堆叠。
 - 要求正文写清具体场景、方法、结果和局限，并用动词交代研究过程。
@@ -133,7 +136,7 @@ git clone https://github.com/liuwenjun6666/chinese-academic-review-paper.git \
 python scripts/validate_review.py path/to/review.md
 ```
 
-脚本默认检查标题 10 至 20 字、中英文摘要、中英文关键词各 5 个、标题和正文标点限制、参考文献编号完整性、参考文献是否位于近五个日历年内，以及正文首次引用是否始终按 1、2、3 连续排列。
+脚本默认检查标题 10 至 20 字、中英文摘要、中英文关键词各 5 个、标题和正文标点限制、正文标题是否照搬“研究进展”后缀、相邻的结论与展望或建议是否合并、参考文献编号完整性、参考文献是否位于近五个日历年内，以及正文首次引用是否始终按 1、2、3 连续排列。
 
 若用户明确要求不同数量，可通过参数调整本次校验目标。
 

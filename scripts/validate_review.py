@@ -16,6 +16,7 @@ HEADING_RE = re.compile(r"^(#{2,6})\s+(.+?)\s*$")
 CITATION_RE = re.compile(r"\[(\d+(?:\s*[-,]\s*\d+)*)\]")
 REFERENCE_RE = re.compile(r"^\[(\d+)\]\s+\S")
 BIBLIOGRAPHIC_YEAR_RE = re.compile(r",\s*((?:19|20)\d{2})\s*,")
+CLOSING_TOPIC_TERMS = ("展望", "建议", "问题", "瓶颈", "挑战")
 
 
 def content_length(text: str) -> int:
@@ -196,6 +197,36 @@ def validate(
                     f"早于近{recent_years}年窗口的起始年份{earliest_year}年。"
                 )
 
+    section_headings: List[Tuple[int, str]] = []
+    for line_no, line in zip(line_numbers, body):
+        heading = HEADING_RE.match(line)
+        if not heading or len(heading.group(1)) != 2:
+            continue
+        section_title = heading.group(2).strip()
+        if section_title.lower() in {"摘要", "abstract"}:
+            continue
+        section_headings.append((line_no, section_title))
+        if "研究进展" in section_title:
+            errors.append(
+                f"第 {line_no} 行正文标题“{section_title}”照搬了总题式后缀。"
+                "正文标题应直接标明本节主题，不写“某某研究进展”。"
+            )
+
+    for index, (line_no, section_title) in enumerate(section_headings):
+        if "结论" not in section_title:
+            continue
+        neighbor_indexes = (index - 1, index + 1)
+        for neighbor_index in neighbor_indexes:
+            if not 0 <= neighbor_index < len(section_headings):
+                continue
+            neighbor_line, neighbor_title = section_headings[neighbor_index]
+            if any(term in neighbor_title for term in CLOSING_TOPIC_TERMS):
+                errors.append(
+                    f"第 {line_no} 行“{section_title}”与第 {neighbor_line} 行"
+                    f"“{neighbor_title}”属于相邻的结尾内容，应按实际内容合并为"
+                    "“结论与建议”或“结论与展望”等收束节。"
+                )
+
     body_text = "\n".join(body)
     citation_order = first_new_citation_order(body_text)
     expected_citations = list(range(1, len(citation_order) + 1))
@@ -273,7 +304,7 @@ def main() -> int:
     print(
         f"已通过标题 {args.title_min}-{args.title_max} 字、双语摘要、"
         f"{args.keywords} 个双语关键词、{year_summary}、"
-        "标点限制和顺序引用校验。"
+        "标点限制、正文标题与结尾收束结构、顺序引用校验。"
     )
     return 0
 
