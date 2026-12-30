@@ -17,6 +17,10 @@ CITATION_RE = re.compile(r"\[(\d+(?:\s*[-,]\s*\d+)*)\]")
 REFERENCE_RE = re.compile(r"^\[(\d+)\]\s+\S")
 BIBLIOGRAPHIC_YEAR_RE = re.compile(r",\s*((?:19|20)\d{2})\s*,")
 CLOSING_TOPIC_TERMS = ("展望", "建议", "问题", "瓶颈", "挑战")
+DISPLAY_DOI_RE = re.compile(
+    r"\bDOI\b|doi\.org/|10\.\d{4,9}/[-._;()/:A-Za-z0-9]+",
+    re.IGNORECASE,
+)
 
 
 def content_length(text: str) -> int:
@@ -241,6 +245,15 @@ def validate(
             + "。"
         )
 
+    for line in reference_lines:
+        match = REFERENCE_RE.match(line.strip())
+        if match and DISPLAY_DOI_RE.search(line):
+            errors.append(
+                f"参考文献[{match.group(1)}]在主文中显示了 DOI。"
+                "DOI 应保存在独立的“参考文献与DOI清单”中，主文参考文献不显示 DOI "
+                "或 doi.org 链接。"
+            )
+
     if recent_years > 0 and reference_numbers:
         earliest_year = current_year - recent_years + 1
         for reference_number in reference_numbers:
@@ -374,7 +387,8 @@ def main() -> int:
     print(
         f"已通过标题 {args.title_min}-{args.title_max} 字、双语摘要、"
         f"{args.keywords} 个双语关键词、{year_summary}、"
-        "标点限制、正文标题与结尾收束结构、二级标题及对应内容、顺序引用校验。"
+        "标点限制、正文标题与结尾收束结构、二级标题及对应内容、"
+        "主文参考文献 DOI 分离和顺序引用校验。"
     )
     return 0
 
