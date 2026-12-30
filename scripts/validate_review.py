@@ -97,6 +97,74 @@ def first_new_citation_order(text: str) -> List[int]:
     return order
 
 
+def subsection_structure_errors(
+    body: Sequence[str],
+    line_numbers: Sequence[int],
+) -> List[str]:
+    errors: List[str] = []
+    main_headings: List[Tuple[int, int, str]] = []
+
+    for index, line in enumerate(body):
+        heading = re.match(r"^##\s+(.+?)\s*$", line.strip())
+        if not heading:
+            continue
+        title = heading.group(1).strip()
+        if title.lower() in {"摘要", "abstract"}:
+            continue
+        main_headings.append((index, line_numbers[index], title))
+
+    for section_index, (start, line_no, title) in enumerate(main_headings):
+        if any(
+            term in title
+            for term in ("引言", "前言", "绪论", "结论", "展望", "结语")
+        ):
+            continue
+
+        end = (
+            main_headings[section_index + 1][0]
+            if section_index + 1 < len(main_headings)
+            else len(body)
+        )
+        subsection_indexes = [
+            index
+            for index in range(start + 1, end)
+            if re.match(r"^###\s+\S", body[index].strip())
+        ]
+
+        if not subsection_indexes:
+            errors.append(
+                f"第 {line_no} 行正文部分“{title}”没有二级标题。"
+                "除引言和结论、展望、结语等结尾收束节外，"
+                "每个正文部分都需要用二级标题划分主题并写出对应内容。"
+            )
+            continue
+
+        for subsection_index in subsection_indexes:
+            subsection_title = re.sub(
+                r"^###\s+",
+                "",
+                body[subsection_index].strip(),
+            )
+            content_end = end
+            for index in range(subsection_index + 1, end):
+                stripped = body[index].strip()
+                if stripped.startswith("### ") or stripped.startswith("## "):
+                    content_end = index
+                    break
+
+            has_content = any(
+                body[index].strip() and not body[index].lstrip().startswith("#")
+                for index in range(subsection_index + 1, content_end)
+            )
+            if not has_content:
+                errors.append(
+                    f"第 {line_numbers[subsection_index]} 行二级标题"
+                    f"“{subsection_title}”后没有内容。每个二级标题下都需要写出对应正文。"
+                )
+
+    return errors
+
+
 def validate(
     path: Path,
     title_min: int,
@@ -227,6 +295,8 @@ def validate(
                     "“结论与建议”或“结论与展望”等收束节。"
                 )
 
+    errors.extend(subsection_structure_errors(body, line_numbers))
+
     body_text = "\n".join(body)
     citation_order = first_new_citation_order(body_text)
     expected_citations = list(range(1, len(citation_order) + 1))
@@ -304,7 +374,7 @@ def main() -> int:
     print(
         f"已通过标题 {args.title_min}-{args.title_max} 字、双语摘要、"
         f"{args.keywords} 个双语关键词、{year_summary}、"
-        "标点限制、正文标题与结尾收束结构、顺序引用校验。"
+        "标点限制、正文标题与结尾收束结构、二级标题及对应内容、顺序引用校验。"
     )
     return 0
 
